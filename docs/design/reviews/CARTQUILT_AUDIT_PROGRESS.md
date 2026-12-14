@@ -1,6 +1,6 @@
 # Cartquilt audit progress
 
-**Status** · #318 at `eab1a3f` · 27 removed, 1 approved retention and 136 pending. [Batch evidence](m25/review.md#batch-318). Next review S1, S2, N2 and interaction styles. Keep #317 open for approval and host verification. [081](#m25-081-approval) and [082](#m25-082-approval) remain approved.
+**Status** · #319 at `a68a657` · 74 removed, 1 approved retention and 89 pending. [Batch evidence](m25/review.md#batch-319). Next verify semantic tokens and rendering. Keep #317 open for approval and host verification. [081](#m25-081-approval) and [082](#m25-082-approval) remain approved.
 
 **Release decision** · Hold broader preview, public beta and 1.0. Controlled creator trials can proceed. Milestone 25 covers reusable components and styling. Release qualification has [separate gates](milestone-closure-audit/desktop.md#release-gate-ledger).
 
@@ -18,7 +18,7 @@ After each reviewed change, update the affected rows and append a dated entry be
 |---|---|---|---|
 | [#317](https://github.com/cliffom/cartquilt/issues/317) · Inventory | Open | 317.1 and 317.3 VERIFIED for inventory and policy, 317.2 PARTIAL, 317.4 UNVERIFIED | Collect change and approval evidence against the [approved plan](#inventory-approval), then reconcile at closeout. |
 | [#318](https://github.com/cliffom/cartquilt/issues/318) · Components | Open | 318.1 VERIFIED, 318.2–318.5 PARTIAL. [M25-082 retention approved](#m25-082-approval). | [Review 13 recommendations](m25/review.md#component-decisions-awaiting-owner-review) and verify packaged input on both hosts. |
-| [#319](https://github.com/cliffom/cartquilt/issues/319) · Interaction styles | Open | 319.1–319.4 UNVERIFIED | Reproduce N2 first. Verify selected states after focus leaves, including Windows contrast themes before desktop sign-off. |
+| [#319](https://github.com/cliffom/cartquilt/issues/319) · Interaction styles | Open | 319.1 and 319.3 VERIFIED, 319.2 and 319.4 PARTIAL | [Interaction evidence](m25/review.md#batch-319). Review 085–086 and verify Windows contrast themes. |
 | [#320](https://github.com/cliffom/cartquilt/issues/320) · Tokens | Open | 320.1–320.4 UNVERIFIED | Map by semantic role. Compare bright, dark and monochrome artwork at integer zoom. |
 
 ### Exception accounting
@@ -28,9 +28,9 @@ After each reviewed change, update the affected rows and append a dated entry be
 | Button | 37 | 11 | 25 | 1 |
 | DialogSurface | 2 | 0 | 2 | 0 |
 | DisclosureSurface | 2 | 2 | 0 | 0 |
-| Control appearance | 42 | 42 | 0 | 0 |
-| Literal color | 81 | 81 | 0 | 0 |
-| **Total** | **164** | **136** | **27** | **1** |
+| Control appearance | 42 | 2 | 40 | 0 |
+| Literal color | 81 | 74 | 7 | 0 |
+| **Total** | **164** | **89** | **74** | **1** |
 
 In [exceptions.csv](m25/exceptions.csv), each ID follows the original one-based array position. Preserve IDs, keys, original categories and source locations. Group related rows by file and caller or selector. For shared decisions, link each applicable row to the same supporting record. Blank fields mean evidence has yet to be recorded.
 
@@ -88,7 +88,7 @@ The approval covers this removal and the tooling change only. M25-082 was Pendin
 | #318 | 25 | 2 | 0 | 0 | 14 | 41 |
 | #319 | 38 | 0 | 1 | 1 | 2 | 42 |
 | #320 | 70 | 0 | 1 | 1 | 9 | 81 |
-| **Total** | **164** | **136** | **27** | **1** |
+| **Total** | **164** | **89** | **74** | **1** |
 
 These are proposed actions. The [exception accounting](#exception-accounting) records actual dispositions. Six proposals await composition, reachability or behavior checks across rows 007, 011, 102, 137, 148 and 150. The last two refer to one behavior. IDs below omit the M25 prefix.
 
@@ -185,9 +185,9 @@ Use disposable grid and Tiled projects in Chromium and WebKit. Compare [grid rep
 
 | Finding | Current disposition | Next evidence or destination |
 |---|---|---|
-| [S1](milestone-closure-audit/system.md#s1--the-checker-misses-real-control-states-and-can-reuse-a-changed-control-identity) · Checker gaps | Reproduced | Proposed additions to #317 and #319. Test changed meaning, quoted labels and checked/current states. |
+| [S1](milestone-closure-audit/system.md#s1--the-checker-misses-real-control-states-and-can-reuse-a-changed-control-identity) · Checker gaps | [Regression checks passed](m25/review.md#batch-319) | Inspect mixed dynamic labels manually. |
 | [S2](milestone-closure-audit/system.md#s2--maintenance-needs-a-review-record-and-shared-ownership-of-recurring-appearance) · Reuse and ownership | [M25-081 removed](#m25-081-approval), [M25-082 retained](#m25-082-approval), [Component results](m25/review.md#batch-318) | See current checkpoint above. |
-| [N2](milestone-closure-audit/navigation.md#n2--keep-the-active-editing-tab-visible-when-forced-colors-remove-shadows) · Active tab | Reproduced in Chromium emulation | Proposed #319 coverage. Windows remains unverified. |
+| [N2](milestone-closure-audit/navigation.md#n2--keep-the-active-editing-tab-visible-when-forced-colors-remove-shadows) · Active tab | Corrected in [Chromium emulation](m25/review.md#batch-319) | Windows remains unverified. |
 | [D1](milestone-closure-audit/desktop.md#d1--disclose-all-changed-regions-before-live-approval) · Offscreen proposal scope | Reproduced | Require complete review on both approval paths. |
 | [D2](milestone-closure-audit/desktop.md#d2--accept-a-disjoint-proposal-without-forcing-an-unrelated-draft-to-disk) · Independent drafts | Reproduced refusal | Prove scoped acceptance and continued overlap protection. |
 | [D3](milestone-closure-audit/desktop.md#creator-sessions--d3) · Creator trials | Unverified | Obtain unaided first attempts and retests. |
@@ -217,3 +217,4 @@ The release work outside M25 remains proposed. No new GitHub milestone or issue 
 | 2026-12-13 · `6f68d312106fe11c4000f6329606adcd936d4962` plus [tested files](m25/082/README.md#tested-revision) | [#318](https://github.com/cliffom/cartquilt/issues/318) · M25-082 follow-up · no PR · S2 · 317.2, 318.2, 318.4 and 318.5 PARTIAL | macOS 27.2.1 arm64, Node 24.22.1, npm 11.19.1, Go 1.27.5. Four additional tests reproduced [Escape outside the grid](m25/082/README.md#escape-after-leaving-the-grid) and [focus loss from view during resize](m25/082/README.md#resizing-with-focus-already-on-the-cell) on the first fix in both engines. Chromium and WebKit each passed 31/31 after the follow-up and two extra runs of all eight sheet tests. UI check passed at 163, policy 9/9, full check passed including Go and 108 Node tests. All 140 [audit checksums](milestone-closure-audit/SHA256SUMS) verified. Review M25-082 before recording a disposition. Packaged input, physical touch cancellation and integration remain open. No new approval or GitHub status change. |
 | 2026-12-13 · `6dddb1f18fd505d88c2a8e282a7583c4c2c99df3` | [M25-082 approval](#m25-082-approval) · [#318](https://github.com/cliffom/cartquilt/issues/318) · no PR · S2 · 317.2, 318.2, 318.4 and 318.5 PARTIAL | macOS 27.2.1 arm64, Node 24.22.1, npm 11.19.1, Go 1.27.5. [Final reruns](m25/082/README.md#approval-checks) passed 31/31 plus 16/16 repeated cases per engine. WebKit captured the fitted scene consistently. Three historical source links corrected. UI check passed at 163, policy 9/9, full check passed including Go and 108 Node tests. All 140 [audit checksums](milestone-closure-audit/SHA256SUMS) verified. One removal, one approved retention, 162 pending. Verify stock macOS and Windows input, physical touch cancellation and integration. GitHub status unchanged. |
 | 2026-12-13 · `eab1a3fdab6100800cc18c599bec7d24f07d9f43` | #318 at `eab1a3f` · 27 removed, 1 approved retention and 136 pending. [Batch evidence](m25/review.md#batch-318). No PR. | Next review S1, S2, N2 and interaction styles. Stock Mac and Windows input remain open. |
+| 2026-12-13 · `a68a65785fcf175fbf0428669f0157c9217d4fe9` | #319 at `a68a657` · 74 removed, 1 approved retention and 89 pending. [Batch evidence](m25/review.md#batch-319). No PR. | Next verify semantic tokens and rendering. Stock Mac and Windows input remain open. |
