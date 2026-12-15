@@ -49,7 +49,7 @@ type settingsInput struct {
 }
 
 // Tagged desktop and plugin builds set this to their shared release version.
-var version = "0.13.0"
+var version = "0.14.0"
 
 func New() *mcp.Server {
 	return NewWithLive(nil)
