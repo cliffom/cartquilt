@@ -13,9 +13,9 @@ For an explicit preview, ask **“Use Cartquilt live to create River Market in /
 
 For Blockout, Terrain and connections, the **Agent proposal** panel offers **Compare**, **Dismiss** and **Accept**. Compare switches between the saved and proposed views. Save and ⌘S / Ctrl+S are reserved for human edits. Finish review before saving in the previewed tab.
 
-On the development branch after v0.13.0, Blockout and Terrain previews report the changed cells on the target scene or artwork layer. Use **Inspect** on the desktop to visit remaining changes before calling `review_proposal`. The changed areas list gives coordinates, dimensions and a Locate action. Compare and covering artwork suspend approval. Blockout scope includes cells whose movement changes with the scene profile. Entrance and exit markers stay hidden in both Blockout review views and return when review closes. Terrain review hides actor and Blockout references in both views and restores your visibility settings when review closes.
+In v0.14.0, Blockout and Terrain previews report the changed cells on the target scene or artwork layer. Use **Inspect** on the desktop to visit remaining changes before calling `review_proposal`. The changed areas list gives coordinates, dimensions and a Locate action. Compare and covering artwork suspend approval. Blockout scope includes cells whose movement changes with the scene profile. Entrance and exit markers stay hidden in both Blockout review views and return when review closes. Terrain review hides actor and Blockout references in both views and restores your visibility settings when review closes.
 
-In development builds after v0.13.0, **Accept** and Live `review_proposal` allow a terrain-only Blockout difference beside unsaved tile changes on one existing visible, unlocked Artwork layer in that scene. The changed cells must be disjoint. The layer stack, movement profile and elements must be unchanged. Scenes with collision overrides, actor footprints or Terrain placements, linked moves, other drafts, conflicts and unfinished edits remain guarded. If the working copy changes during review, dismiss and preview again. Direct Live writes still require a clean desktop.
+In v0.14.0, **Accept** and Live `review_proposal` allow a terrain-only Blockout difference beside unsaved tile changes on one existing visible, unlocked Artwork layer in that scene. The changed cells must be disjoint. The layer stack, movement profile and elements must be unchanged. Scenes with collision overrides, actor footprints or Terrain placements, linked moves, other drafts, conflicts and unfinished edits remain guarded. If the working copy changes during review, dismiss and preview again. Direct Live writes still require a clean desktop.
 
 Approval sends the same ID and decision. The private desktop handshake reports eligibility without sending tile data. The receipt, headless reads and export reflect the saved Blockout change alone. The local layer stays dirty and undoable until the creator saves it separately. Before acknowledging a Blockout preview, the editor checks changed cells, imported tile hashes and whether every Undo and Redo step can survive the change. Approval rechecks the saved revision, working copy, baseline, catalog and history identities, plus current edit blockers and visible review coverage. Changed or deleted imports and unversioned loose tiles block approval for new coverage. Unchanged missing cells can remain. Each newly introduced tile ID uses its image at paint time. If the same ID spans different image versions in the working stack, approval stays blocked even if the catalog reverts.
 
@@ -166,25 +166,25 @@ Exercise the tool through stdio. For writes, verify saved state, stable referenc
 
 ## Install from GitHub
 
-Upgrade the desktop app and plugin together for Live sessions. In v0.12.0, Save could accept a pending Blockout proposal. In v0.13.0, Save is reserved for your edits. Use **Compare**, **Accept** and **Dismiss** to review a proposal. Ask for one region per preview when edits are far apart, since the initial view can omit distant changes. Pending drafts can block acceptance even in another layer.
+Upgrade the desktop app and plugin together for Live sessions. In v0.12.0, Save could accept a pending Blockout proposal. Since v0.13.0, Save is reserved for your edits. Use **Compare**, **Accept** and **Dismiss** to review a proposal. On v0.13.0, request separate previews for distant edits and resolve drafts before approval. In v0.14.0, use **Inspect** to review distant changes. Independent Artwork paint can remain unsaved during eligible Blockout approvals.
 
-The v0.13.0 marketplace has a separate ref for each supported platform. Run the matching command:
+The v0.14.0 marketplace has a separate ref for each supported platform. Run the matching command:
 
 ```sh
 # Apple silicon Mac
-codex plugin marketplace add cliffom/cartquilt --ref plugin-v0.13.0-macos-arm64
+codex plugin marketplace add cliffom/cartquilt --ref plugin-v0.14.0-macos-arm64
 ```
 
 ```powershell
 # Windows x64
-codex plugin marketplace add cliffom/cartquilt --ref plugin-v0.13.0-windows-x64
+codex plugin marketplace add cliffom/cartquilt --ref plugin-v0.14.0-windows-x64
 ```
 
 Then run `codex plugin add cartquilt@cartquilt` and start a fresh local chat. Both servers launch the executable inside the installed plugin. For headless work, the plugin is the only Cartquilt download. Create a project in a writable folder and reopen it by its saved path.
 
 If you registered an earlier Cartquilt marketplace, remove that registration with `codex plugin marketplace remove cartquilt`, then run the installation commands above.
 
-For live work, extract and launch the matching desktop app before starting your local chat. Ask **“Use @cartquilt live to open my project at its saved path and report the current desktop session.”** The live server discovers the running app automatically. [Desktop release](https://github.com/cliffom/cartquilt/releases/tag/v0.13.0) · [Live tools](#control-and-inspect-the-live-desktop)
+For live work, extract and launch the matching desktop app before starting your local chat. Ask **“Use @cartquilt live to open my project at its saved path and report the current desktop session.”** The live server discovers the running app automatically. [Desktop release](https://github.com/cliffom/cartquilt/releases/tag/v0.14.0) · [Live tools](#control-and-inspect-the-live-desktop)
 
 ## Install from a source checkout
 
